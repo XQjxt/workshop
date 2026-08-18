@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>生产工件填报系统</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <header class="app-header">
+        <h1>生产工件填报系统</h1>
+        <p class="subtitle">Production Work Piece Reporting</p>
+    </header>
+
+    <!-- 身份栏 -->
+    <div class="identity-bar">
+        <div class="identity-left">
+            <label for="identity-name">操作员身份</label>
+            <input type="text" id="identity-name" list="employee-list" placeholder="请输入您的姓名" autocomplete="off">
+            <datalist id="employee-list"></datalist>
+            <button type="button" id="identity-confirm" class="btn btn-primary btn-sm">确认身份</button>
+            <button type="button" id="identity-switch" class="btn btn-secondary btn-sm" style="display:none;">切换</button>
+        </div>
+        <div class="identity-right">
+            <span id="conn-badge" class="badge badge-offline">本地模式</span>
+            <span id="auth-badge" class="badge badge-muted" style="display:none;">无查看权限</span>
+            <span id="auth-badge-ok" class="badge badge-success" style="display:none;">可查看记录</span>
+        </div>
+    </div>
+
+    <!-- 操作员当前身份显示 -->
+    <div id="current-user-display" class="current-user" style="display:none;">
+        当前操作员:<strong id="current-user-name"></strong>
+    </div>
+
+    <nav class="tabs">
+        <button class="tab-btn active" data-tab="report">工件填报</button>
+        <button class="tab-btn" data-tab="records" id="records-tab-btn" style="display:none;">填报记录</button>
+    </nav>
+
+    <main class="container">
+        <!-- 填报表单 -->
+        <section id="report-tab" class="tab-content active">
+            <form id="report-form" class="report-form">
+                <fieldset class="form-section">
+                    <legend>基础信息</legend>
+                    <div class="form-row">
+                        <span class="reporter-display">填报人:<strong id="form-reporter">未设置身份</strong></span>
+                        <span class="reporter-hint" id="form-reporter-hint">(请先在顶部"操作员身份"处确认身份)</span>
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="shift">所属班次 <span class="required">*</span></label>
+                            <select id="shift" name="shift" required>
+                                <option value="">请选择班次</option>
+                                <option value="day">白班 (08:30 - 20:30)</option>
+                                <option value="night">夜班 (20:30 - 08:30)</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="report-date">填报日期 <span class="required">*</span></label>
+                            <input type="date" id="report-date" name="reportDate" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="product-name">产品名称 <span class="required">*</span></label>
+                            <input type="text" id="product-name" name="productName"
+                                   placeholder="请输入产品名称" required autocomplete="off">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="process-no">工序号 <span class="required">*</span></label>
+                            <input type="text" id="process-no" name="processNo"
+                                   placeholder="请输入工序号(如 OP10)" required autocomplete="off">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="takt-time">单件标准节拍 / 生产节拍 (秒/件) <span class="required">*</span></label>
+                            <input type="number" id="takt-time" name="taktTime" min="1" step="1"
+                                   placeholder="如 60 秒/件" required>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="form-section">
+                    <legend>工作时段详情</legend>
+                    <p class="hint">根据所选班次自动生成 12 个工作时段(每段 1 小时)。可勾选要填报的时段,只需填写勾选的时段。</p>
+
+                    <div class="periods-toolbar">
+                        <div class="summary-box" id="summary-box">
+                            <span class="summary-item">累计加工数:<strong id="total-output">0</strong> 件</span>
+                            <span class="summary-item">填报停机:<strong id="total-downtime">0</strong> 分</span>
+                            <span class="summary-item">生产节拍:<strong id="sum-takt">-</strong> 秒</span>
+                            <span class="summary-item">计划投入量:<strong id="sum-planned">0</strong> 件</span>
+                            <span class="summary-item">OEE:<strong id="sum-oee">0%</strong></span>
+                            <span class="summary-item">实际停机时长:<strong id="sum-actual-downtime">0</strong> 分</span>
+                        </div>
+                    </div>
+
+                    <div class="periods-table-wrapper">
+                        <table class="periods-table" id="periods-table">
+                            <thead>
+                                <tr>
+                                    <th class="col-check"><input type="checkbox" id="check-all" title="全选/反选"></th>
+                                    <th class="col-no">序号</th>
+                                    <th class="col-period">工作时段</th>
+                                    <th class="col-output">实际产量(件)</th>
+                                    <th class="col-downtime">停机时长(分钟)</th>
+                                    <th class="col-issue">问题与异常</th>
+                                </tr>
+                            </thead>
+                            <tbody id="periods-body">
+                                <tr class="empty-row">
+                                    <td colspan="6">请先选择班次,系统将自动生成工作时段</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </fieldset>
+
+                <div class="form-actions">
+                    <button type="button" id="save-draft-btn" class="btn btn-secondary">保存草稿</button>
+                    <button type="button" id="reset-btn" class="btn btn-secondary">重置</button>
+                    <button type="submit" class="btn btn-primary">提交填报</button>
+                </div>
+                <p class="draft-hint" id="draft-hint" style="display:none;"></p>
+            </form>
+        </section>
+
+        <!-- 填报记录 -->
+        <section id="records-tab" class="tab-content">
+            <div class="records-toolbar">
+                <input type="text" id="search-input" placeholder="按姓名 / 产品 / 工序号 / 日期 搜索" autocomplete="off">
+                <div class="records-actions">
+                    <button type="button" id="export-excel-btn" class="btn btn-success">导出 Excel</button>
+                    <button type="button" id="clear-all-btn" class="btn btn-danger">清空全部记录</button>
+                </div>
+            </div>
+            <div class="records-table-wrapper">
+                <table class="records-table">
+                    <thead>
+                        <tr>
+                            <th>提交时间</th>
+                            <th>员工姓名</th>
+                            <th>班次</th>
+                            <th>日期</th>
+                            <th>产品名称</th>
+                            <th>工序号</th>
+                            <th>生产节拍(秒)</th>
+                            <th>计划投入量(件)</th>
+                            <th>累计加工数(件)</th>
+                            <th>OEE</th>
+                            <th>实际停机时长(分)</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="records-body">
+                        <tr class="empty-row">
+                            <td colspan="12">暂无填报记录</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <div id="toast" class="toast"></div>
+
+    <script src="js/app.js"></script>
+</body>
+</html>
